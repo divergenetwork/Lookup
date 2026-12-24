@@ -170,7 +170,7 @@ impl Stated {
 pub fn named(owner: &str, repository: &str) -> Result<Repository, String> {
     let fits = |name: &str| !name.is_empty() && !name.contains(['/', '?', '#', '%', ' ']);
     if !fits(owner) || !fits(repository) {
-        return Err(format!("`owner` and `repository` are a namespace and a repository's name there, and {owner:?} and {repository:?} are not"));
+        return Err(format!("`owner` and `diverge_repository` are a namespace and a repository's name there, and {owner:?} and {repository:?} are not"));
     }
     Ok(Repository { namespace: owner.to_string(), repository: repository.to_string() })
 }
@@ -214,7 +214,7 @@ fn chosen(asked: Vec<(Repository, Result<Option<Value>, String>)>, stated: State
     for (at, answered) in asked {
         match answered {
             Ok(Some(item)) => match item.get(member) {
-                Some(said) if !said.is_null() => return Ok(serde_json::json!({ "repository": at.to_string(), member: said })),
+                Some(said) if !said.is_null() => return Ok(serde_json::json!({ "diverge_repository": at.to_string(), member: said })),
                 _ => {
                     holding.get_or_insert(at);
                 }
@@ -224,7 +224,7 @@ fn chosen(asked: Vec<(Repository, Result<Option<Value>, String>)>, stated: State
         }
     }
     match holding {
-        Some(at) => Ok(serde_json::json!({ "repository": at.to_string(), member: Value::Null })),
+        Some(at) => Ok(serde_json::json!({ "diverge_repository": at.to_string(), member: Value::Null })),
         None => Err(format!("{HOST} did not have it: {}", failures.join("; "))),
     }
 }
@@ -313,7 +313,7 @@ mod tests {
             (at("ronald/time"), Ok(Some(json!({ "digest": "sha256:aa", "github_source": null })))),
             (at("diverge/time"), Ok(Some(json!({ "digest": "sha256:aa", "github_source": source })))),
         ];
-        assert_eq!(chosen(asked, Stated::GithubSource), Ok(json!({ "repository": "diverge/time", "github_source": source })));
+        assert_eq!(chosen(asked, Stated::GithubSource), Ok(json!({ "diverge_repository": "diverge/time", "github_source": source })));
     }
 
     #[test]
@@ -323,7 +323,7 @@ mod tests {
             (at("ronald/time"), Ok(Some(json!({ "digest": "sha256:aa" })))),
             (at("diverge/time"), Ok(Some(json!({ "digest": "sha256:aa", "diverge_version": null })))),
         ];
-        assert_eq!(chosen(asked, Stated::DivergeVersion), Ok(json!({ "repository": "ronald/time", "diverge_version": null })));
+        assert_eq!(chosen(asked, Stated::DivergeVersion), Ok(json!({ "diverge_repository": "ronald/time", "diverge_version": null })));
     }
 
     #[test]
