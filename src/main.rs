@@ -20,8 +20,10 @@
 
 mod arguments;
 mod civilization;
+mod image;
 mod mcp;
 mod register;
+mod registry;
 mod state;
 
 use std::io::Write as _;

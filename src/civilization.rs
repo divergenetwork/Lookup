@@ -3,9 +3,11 @@
 //! the one [`register`](crate::register) declares for it.
 
 use diverge_sdk::civilization::endpoints::accounts::Reference;
-use diverge_sdk::civilization::endpoints::{accounts, agents, info, tools};
+use diverge_sdk::civilization::endpoints::{accounts, agents, images, info, tools};
 use diverge_sdk::civilization::reference;
 use diverge_sdk::container_proxy::inside::Client;
+use diverge_sdk::shared::containers::info::Document;
+use diverge_sdk::shared::containers::request::Image;
 use diverge_sdk::shared::mcp::attestation::AccountAgent;
 use diverge_sdk::wire::client::handle::Handle;
 use serde_json::Value;
@@ -121,6 +123,27 @@ impl Civilization {
             Err(error) => Err(self.lost(error).await),
         };
         found("tool template", answered)
+    }
+
+    /// What `image` says of itself, as the civilization reads it from a
+    /// source that has it: its `DIVERGE.md`, or `None` where it ships
+    /// none; or why the civilization could not read it.
+    pub async fn document(&self, client: &Client, image: Image) -> Result<Option<Document>, String> {
+        let handle = self.handle(client).await?;
+        let request = images::read::client::request::Frame { image, platforms: None, ignore: Vec::new(), relay: None };
+        let held = match images::read::client::execute::execute(&handle, &request).await {
+            Ok(held) => held,
+            Err(images::read::client::execute::ExecuteError::NotFound) => return Err("the civilization found no source that has the image".to_string()),
+            Err(images::read::client::execute::ExecuteError::Forbidden) => return Err(FORBIDDEN.to_string()),
+            Err(images::read::client::execute::ExecuteError::Civilization(error)) => return Err(error.0.to_string()),
+            Err(error) => return Err(self.lost(error).await),
+        };
+        // The document is asked from the first source that has the image,
+        // and the looking is then ended.
+        let answered = held.info().await;
+        let _ = held.cancel().await;
+        held.wait().await;
+        answered.map_err(|error| format!("the civilization could not read the image's DIVERGE.md: {error}"))
     }
 
     /// A connection found gone, forgotten, so the next ask dials again;

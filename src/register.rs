@@ -5,7 +5,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use diverge_sdk::container_proxy::inside::register::request::Request;
 use diverge_sdk::container_proxy::inside::register::response::Response;
-use diverge_sdk::shared::permission::{Grant, Reach, accounts, agents, agents_templates, tools, tools_templates};
+use diverge_sdk::shared::permission::{Grant, Reach, accounts, agents, agents_templates, providers, tools, tools_templates};
 use serde_json::{Value, json};
 
 use crate::arguments::Arguments;
@@ -13,8 +13,9 @@ use crate::state::Shared;
 
 /// What the tool asks of the civilization: to `get` any agent, any tool,
 /// any agent any account holds, and any agent template and tool
-/// template with its arguments. Not a tool's own arguments: `tool`
-/// never shows them, and `tool_template` does, for the caller that asks.
+/// template with its arguments; and to read an image through any
+/// provider, which is what an image's own account of itself is read by.
+/// Not a tool's own arguments: `tool` never shows them.
 fn permissions() -> Vec<Grant> {
     vec![
         Grant::Agents(agents::Permission::Over { actions: vec![agents::Over::Get], within: agents::Within::Any }),
@@ -22,6 +23,7 @@ fn permissions() -> Vec<Grant> {
         Grant::Accounts(accounts::Permission::Over { actions: vec![accounts::Over::AgentsGet], within: Reach::Any }),
         Grant::AgentsTemplates(agents_templates::Permission::Over { actions: vec![agents_templates::Over::Get, agents_templates::Over::Arguments], within: agents_templates::Within::Any }),
         Grant::ToolsTemplates(tools_templates::Permission::Over { actions: vec![tools_templates::Over::Get, tools_templates::Over::Arguments], within: tools_templates::Within::Any }),
+        Grant::Providers(providers::Permission::Over { actions: vec![providers::Over::Read], within: Reach::Any }),
     ]
 }
 
@@ -55,6 +57,7 @@ mod tests {
                 { "accounts": { "actions": ["agents_get"], "within": "any" } },
                 { "agents_templates": { "actions": ["get", "arguments"], "within": "any" } },
                 { "tools_templates": { "actions": ["get", "arguments"], "within": "any" } },
+                { "providers": { "actions": ["read"], "within": "any" } },
             ])
         );
     }

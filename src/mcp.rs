@@ -15,13 +15,25 @@ use serde_json::Value;
 
 use diverge_sdk::civilization::endpoints::accounts::Reference;
 use diverge_sdk::civilization::reference;
+use diverge_sdk::shared::containers::request::Image;
 use diverge_sdk::shared::mcp::attestation::AccountAgent;
 
 use crate::NAME;
+use crate::image;
+use crate::registry::What;
 use crate::state::Shared;
 
 /// Every tool's name, in the order they are listed.
-pub const NAMES: [&str; 8] = ["diverge_version", "agent", "tool", "account_agent", "agent_template", "tool_template", "agent_template_arguments", "tool_template_arguments"];
+pub const NAMES: [&str; 11] = ["diverge_version", "agent", "tool", "account_agent", "agent_template", "tool_template", "agent_template_arguments", "tool_template_arguments", "image_readme", "image_schema", "image_info"];
+
+/// What the three tools of an image take.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ImageOf {
+    /// The image, as a template names it: its `digest`, and the
+    /// `references` it may be fetched by, each `{"registry":…,"name":…}`.
+    pub image: Image,
+}
 
 /// Nothing: `{}`.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -92,6 +104,9 @@ pub fn all() -> Vec<Tool> {
         tool::<Template>("tool_template", "One tool template, by its id, as a tool's `template` names it: as `tools templates get` answers it, with its image, by digest and references, and its memory and disk. Its arguments are `tool_template_arguments`."),
         tool::<Template>("agent_template_arguments", "One agent template's arguments, by its id, and nothing else. They may carry a credential: ask for them only when they are needed."),
         tool::<Template>("tool_template_arguments", "One tool template's arguments, by its id, and nothing else. They may carry a credential: ask for them only when they are needed."),
+        tool::<ImageOf>("image_readme", "An image's readme, by its digest and references: the body of its `DIVERGE.md`, as Markdown. It says what the image does and how to set it up. Read from the civilization, or from registry.diverge.network where the civilization cannot."),
+        tool::<ImageOf>("image_schema", "The JSON Schema of an image's arguments, by its digest and references: what the `arguments` of a template of it may be. Read from the civilization, or from registry.diverge.network where the civilization cannot."),
+        tool::<ImageOf>("image_info", "What an image says of itself, by its digest and references, less its readme and schema: its `type`, `name`, `description`, `memory` and `disk`, and a tool's `mode`, `scope`, `frontend` and `api`, or an agent's `chat` and `structured_decisions`. Read from the civilization, or from registry.diverge.network where the civilization cannot."),
     ]
 }
 
@@ -131,6 +146,15 @@ async fn call(state: &Shared, name: &str, arguments: JsonObject) -> CallToolResu
             "tool_template_arguments" => {
                 let Template { id } = parameters(arguments)?;
                 arguments_of(state.civilization.tool_template(&state.client, id, true).await?)?
+            }
+            "image_readme" | "image_schema" | "image_info" => {
+                let ImageOf { image } = parameters(arguments)?;
+                let what = match name {
+                    "image_readme" => What::Readme,
+                    "image_schema" => What::Schema,
+                    _ => What::Info,
+                };
+                image::read(state, image, what).await?
             }
             _ => return Err(format!("there is no tool named {name}")),
         })
@@ -223,6 +247,15 @@ mod tests {
         assert!(parameters::<Template>(given(serde_json::json!({ "id": "9f2c" }))).is_ok());
         assert!(parameters::<Template>(given(serde_json::json!({ "id": "9f2c", "arguments": true }))).is_err());
         assert!(parameters::<Template>(given(serde_json::json!({}))).is_err());
+    }
+
+    #[test]
+    fn an_image_is_named_as_a_template_names_it() {
+        let image = serde_json::json!({ "digest": "sha256:aa", "references": [{ "registry": "registry.diverge.network", "name": "diverge/time" }] });
+        assert!(parameters::<ImageOf>(given(serde_json::json!({ "image": image }))).is_ok());
+        assert!(parameters::<ImageOf>(given(serde_json::json!({ "image": { "digest": "sha256:aa" } }))).is_ok());
+        assert!(parameters::<ImageOf>(given(serde_json::json!({ "image": "sha256:aa" }))).is_err());
+        assert!(parameters::<ImageOf>(given(serde_json::json!({ "digest": "sha256:aa" }))).is_err());
     }
 
     #[test]

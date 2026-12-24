@@ -13,6 +13,9 @@ use crate::civilization::Civilization;
 pub struct State {
     /// The proxy, as one client.
     pub client: Client,
+    /// The registry, asked where the civilization cannot say what an
+    /// image says of itself.
+    pub http: reqwest::Client,
     /// The civilization.
     pub civilization: Civilization,
     /// Set once, by the registration.

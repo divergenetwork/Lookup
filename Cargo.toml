@@ -16,9 +16,12 @@ path = "src/main.rs"
 
 [dependencies]
 diverge-sdk = { version = "1.1.1" }
+# The registry, asked over HTTPS where the civilization cannot say what
+# an image says of itself.
+reqwest = { version = "0.13", default-features = false, features = ["charset", "http2", "rustls", "json"] }
 axum = { version = "0.8.9" }
 rmcp = { version = "3.16.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
 schemars = { version = "1.2.3" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["preserve_order"] }
-tokio = { version = "1.54.1", default-features = false, features = ["net", "rt-multi-thread", "sync", "macros"] }
+tokio = { version = "1.54.1", default-features = false, features = ["net", "rt-multi-thread", "sync", "macros", "time"] }
