@@ -3,13 +3,11 @@
 //!
 //! The rules:
 //!
-//! 1. **The civilization first**, for at most [`PATIENCE`]. What it
-//!    answers is the answer, an image that ships no `DIVERGE.md` among
-//!    it: the registry holds no such image, so could say no more.
+//! 1. **The civilization first.** What it answers is the answer, an
+//!    image that ships no `DIVERGE.md` among it: the registry holds no
+//!    such image, so could say no more.
 //! 2. **Otherwise the registry**, by [`registry::read`].
 //! 3. **Neither is both reasons**, said together.
-
-use std::time::Duration;
 
 use diverge_sdk::shared::containers::info::Document;
 use diverge_sdk::shared::containers::request::Image;
@@ -18,18 +16,13 @@ use serde_json::Value;
 use crate::registry::{self, What};
 use crate::state::Shared;
 
-/// How long the civilization has to read the image before the registry is
-/// asked: it answers that it found none only once every source has.
-const PATIENCE: Duration = Duration::from_secs(30);
-
 /// `what` of `image`.
 pub async fn read(state: &Shared, image: Image, what: What) -> Result<Value, String> {
     // Rule 1.
-    let civilization = match tokio::time::timeout(PATIENCE, state.civilization.document(&state.client, image.clone())).await {
-        Ok(Ok(Some(document))) => return Ok(piece(&document, what)),
-        Ok(Ok(None)) => return Err("the image ships no DIVERGE.md: it says nothing of itself".to_string()),
-        Ok(Err(why)) => why,
-        Err(_) => format!("the civilization did not read the image within {} seconds", PATIENCE.as_secs()),
+    let civilization = match state.civilization.document(&state.client, image.clone()).await {
+        Ok(Some(document)) => return Ok(piece(&document, what)),
+        Ok(None) => return Err("the image ships no DIVERGE.md: it says nothing of itself".to_string()),
+        Err(why) => why,
     };
     // Rules 2 and 3.
     registry::read(&state.http, &image, what).await.map_err(|registry| format!("{civilization}; and {registry}"))

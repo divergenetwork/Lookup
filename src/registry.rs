@@ -12,8 +12,6 @@
 //! 3. **As nobody.** Only what anyone may read is read: public
 //!    repositories.
 
-use std::time::Duration;
-
 use diverge_sdk::shared::containers::request::Image;
 use serde_json::Value;
 
@@ -22,9 +20,6 @@ const REGISTRY: &str = "https://registry.diverge.network";
 
 /// The registry's host, as an image's reference names it.
 pub const HOST: &str = "registry.diverge.network";
-
-/// How long one request of the registry may take.
-const PATIENCE: Duration = Duration::from_secs(20);
 
 /// What is asked of an image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,7 +92,7 @@ fn address(segments: &[&str]) -> Result<reqwest::Url, String> {
 /// Ask the registry `GET` at `segments`: the body, where it answered
 /// with success; or what it said instead.
 async fn get(http: &reqwest::Client, segments: &[&str]) -> Result<(u16, String), String> {
-    let response = http.get(address(segments)?).timeout(PATIENCE).send().await.map_err(|error| format!("could not be asked: {error}"))?;
+    let response = http.get(address(segments)?).send().await.map_err(|error| format!("could not be asked: {error}"))?;
     let status = response.status().as_u16();
     let body = response.text().await.map_err(|error| format!("answered what could not be read: {error}"))?;
     Ok((status, body))

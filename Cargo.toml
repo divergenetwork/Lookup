@@ -24,4 +24,4 @@ rmcp = { version = "3.16.0", default-features = false, features = ["server", "tr
 schemars = { version = "1.2.3" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["preserve_order"] }
-tokio = { version = "1.54.1", default-features = false, features = ["net", "rt-multi-thread", "sync", "macros", "time"] }
+tokio = { version = "1.54.1", default-features = false, features = ["net", "rt-multi-thread", "sync", "macros"] }
