@@ -56,6 +56,8 @@ An agent sees each tool as `lookup_<name>`.
 | `image_readme` | an image's readme, by its digest and references |
 | `image_schema` | the schema of an image's arguments |
 | `image_info` | the rest of what an image says of itself: its type, name, description, memory, disk |
+| `image_source` | the GitHub repository and commit an image is built from, as `registry.diverge.network` states it |
+| `image_supported_diverge_version` | the version of Diverge an image is built for, as `registry.diverge.network` states it |
 
 `agent`, `tool`, `account_agent`, `agent_template` and `tool_template` answer what
 `diverge run agents get`, `tools get`, `accounts agents get`, `agents templates get` and

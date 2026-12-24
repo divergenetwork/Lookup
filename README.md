@@ -16,6 +16,8 @@ looks things up about Diverge with it.
 | `image_readme` | an image's readme |
 | `image_schema` | the schema of an image's arguments |
 | `image_info` | the rest of what an image says of itself |
+| `image_source` | the GitHub source an image is built from, at the registry |
+| `image_supported_diverge_version` | the version of Diverge an image is built for, at the registry |
 
 The [document](.diverge/DIVERGE.md) says how to give an agent the
 tool, and the rest.
