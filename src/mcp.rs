@@ -21,7 +21,7 @@ use crate::NAME;
 use crate::state::Shared;
 
 /// Every tool's name, in the order they are listed.
-pub const NAMES: [&str; 6] = ["diverge_version", "agent", "tool", "account_agent", "agent_template", "tool_template"];
+pub const NAMES: [&str; 8] = ["diverge_version", "agent", "tool", "account_agent", "agent_template", "tool_template", "agent_template_arguments", "tool_template_arguments"];
 
 /// Nothing: `{}`.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -60,15 +60,22 @@ pub struct AccountAgentOf {
     pub agent: AccountAgent,
 }
 
-/// What `agent_template` and `tool_template` take.
+/// What the four tools of a template take.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Template {
     /// The template's id, as an agent's or a tool's `template` names it.
     pub id: String,
-    /// Whether to show the template's arguments. They may carry a
-    /// credential: ask for them only when they are needed.
-    pub arguments: bool,
+}
+
+/// A template's arguments, out of the whole template the civilization
+/// answered with them: the `arguments` of its `template`, or why there
+/// are none.
+fn arguments_of(answered: Value) -> Result<Value, String> {
+    match answered.get("template").and_then(|template| template.get("arguments")) {
+        Some(arguments) if !arguments.is_null() => Ok(arguments.clone()),
+        _ => Ok(Value::String("the template has no arguments".to_string())),
+    }
 }
 
 /// Every tool, as `tools/list` states them.
@@ -81,8 +88,10 @@ pub fn all() -> Vec<Tool> {
         tool::<Agent>("agent", "One agent of the civilization's, by its name or by its template and index: as `agents get` answers it, with its template, whether it is deployed and active, its tools and its permissions."),
         tool::<ToolOf>("tool", "One tool of the civilization's, by its template and whose it is: as `tools get` answers it, with its owner, its mode and scope, the agents that have it, whether it is deployed and active, and its permissions. Its template's arguments are never shown."),
         tool::<AccountAgentOf>("account_agent", "One agent an account holds on the civilization, by the account's identity and the agent's civilization, template and index: as `accounts agents get` answers it, with the tools attached to it and when it expires."),
-        tool::<Template>("agent_template", "One agent template, by its id, as an agent's `template` names it: as `agents templates get` answers it, with its image, by digest and references, its memory and disk, and, where `arguments` is true, its arguments, which may carry a credential."),
-        tool::<Template>("tool_template", "One tool template, by its id, as a tool's `template` names it: as `tools templates get` answers it, with its image, by digest and references, its memory and disk, and, where `arguments` is true, its arguments, which may carry a credential."),
+        tool::<Template>("agent_template", "One agent template, by its id, as an agent's `template` names it: as `agents templates get` answers it, with its image, by digest and references, and its memory and disk. Its arguments are `agent_template_arguments`."),
+        tool::<Template>("tool_template", "One tool template, by its id, as a tool's `template` names it: as `tools templates get` answers it, with its image, by digest and references, and its memory and disk. Its arguments are `tool_template_arguments`."),
+        tool::<Template>("agent_template_arguments", "One agent template's arguments, by its id, and nothing else. They may carry a credential: ask for them only when they are needed."),
+        tool::<Template>("tool_template_arguments", "One tool template's arguments, by its id, and nothing else. They may carry a credential: ask for them only when they are needed."),
     ]
 }
 
@@ -108,20 +117,30 @@ async fn call(state: &Shared, name: &str, arguments: JsonObject) -> CallToolResu
                 state.civilization.account_agent(&state.client, account, agent).await?
             }
             "agent_template" => {
-                let Template { id, arguments } = parameters(arguments)?;
-                state.civilization.agent_template(&state.client, id, arguments).await?
+                let Template { id } = parameters(arguments)?;
+                state.civilization.agent_template(&state.client, id, false).await?
             }
             "tool_template" => {
-                let Template { id, arguments } = parameters(arguments)?;
-                state.civilization.tool_template(&state.client, id, arguments).await?
+                let Template { id } = parameters(arguments)?;
+                state.civilization.tool_template(&state.client, id, false).await?
+            }
+            "agent_template_arguments" => {
+                let Template { id } = parameters(arguments)?;
+                arguments_of(state.civilization.agent_template(&state.client, id, true).await?)?
+            }
+            "tool_template_arguments" => {
+                let Template { id } = parameters(arguments)?;
+                arguments_of(state.civilization.tool_template(&state.client, id, true).await?)?
             }
             _ => return Err(format!("there is no tool named {name}")),
         })
     }
     .await;
+    // A structured result is an object; anything else is said as text.
     match outcome {
         Ok(Value::String(said)) => CallToolResult::success(vec![ContentBlock::text(said)]),
-        Ok(value) => CallToolResult::structured(value),
+        Ok(value @ Value::Object(_)) => CallToolResult::structured(value),
+        Ok(value) => CallToolResult::success(vec![ContentBlock::text(value.to_string())]),
         Err(why) => CallToolResult::error(vec![ContentBlock::text(why)]),
     }
 }
@@ -200,9 +219,17 @@ mod tests {
     }
 
     #[test]
-    fn a_template_is_asked_for_with_its_arguments_or_without_and_never_supposed() {
-        assert!(parameters::<Template>(given(serde_json::json!({ "id": "9f2c", "arguments": false }))).is_ok());
-        assert!(parameters::<Template>(given(serde_json::json!({ "id": "9f2c", "arguments": true }))).is_ok());
-        assert!(parameters::<Template>(given(serde_json::json!({ "id": "9f2c" }))).is_err());
+    fn a_template_is_asked_for_by_its_id_alone() {
+        assert!(parameters::<Template>(given(serde_json::json!({ "id": "9f2c" }))).is_ok());
+        assert!(parameters::<Template>(given(serde_json::json!({ "id": "9f2c", "arguments": true }))).is_err());
+        assert!(parameters::<Template>(given(serde_json::json!({}))).is_err());
+    }
+
+    #[test]
+    fn a_templates_arguments_are_its_arguments_alone() {
+        let answered = serde_json::json!({ "id": "9f2c", "template": { "image": { "digest": "sha256:aa" }, "extra_memory": 0, "arguments": { "key": "secret" } } });
+        assert_eq!(arguments_of(answered), Ok(serde_json::json!({ "key": "secret" })));
+        let none = serde_json::json!({ "id": "9f2c", "template": { "image": { "digest": "sha256:aa" }, "extra_memory": 0 } });
+        assert_eq!(arguments_of(none), Ok(Value::String("the template has no arguments".to_string())));
     }
 }

@@ -49,11 +49,14 @@ An agent sees each tool as `lookup_<name>`.
 | `agent` | one agent of the civilization's, by its name or by its template and index |
 | `tool` | one tool of the civilization's, by its template and whose it is |
 | `account_agent` | one agent an account holds on the civilization |
-| `agent_template` | one agent template, with its image, and its arguments when asked for |
-| `tool_template` | one tool template, with its image, and its arguments when asked for |
+| `agent_template` | one agent template, with its image |
+| `tool_template` | one tool template, with its image |
+| `agent_template_arguments` | one agent template's arguments, alone |
+| `tool_template_arguments` | one tool template's arguments, alone |
 
-Each answers what the `diverge run` command of the same name answers: `agents get`, `tools get`,
-`accounts agents get`, `agents templates get` and `tools templates get`.
+`agent`, `tool`, `account_agent`, `agent_template` and `tool_template` answer what
+`diverge run agents get`, `tools get`, `accounts agents get`, `agents templates get` and
+`tools templates get` answer, and never show arguments. Only the two `_arguments` tools do.
 
 ## What it is allowed to do
 
