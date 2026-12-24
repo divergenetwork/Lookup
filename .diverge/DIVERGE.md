@@ -64,7 +64,11 @@ An agent sees each tool as `lookup_<name>`.
 ## What it is allowed to do
 
 It looks up any agent, any tool, any agent any account holds, and any agent template and tool template
-**with its arguments**, and nothing more. It changes nothing, and keeps nothing.
+**with its arguments**, and reads images through any of the civilization's providers. It changes
+nothing, and keeps nothing.
+
+An image the civilization cannot read, Lookup looks for at `registry.diverge.network`, over the
+internet: it sends the registry the image's digest, and reads only what anyone may.
 
 **Any agent that has Lookup can read every template's arguments**, and with them any credential a
 template carries: an API key, a token. Give Lookup only to agents you would trust with those.
