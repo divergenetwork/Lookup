@@ -1,26 +1,27 @@
 # Lookup
 
 A tool for [Diverge](https://github.com/divergenetwork/Diverge): an agent
-looks things up about Diverge with it.
+looks things up with it, for itself. It changes nothing.
 
-| tool | what it does |
+| the civilization | |
 |---|---|
-| `diverge_version` | the version of Diverge the agent's civilization runs |
-| `agent` | one agent of the civilization's |
-| `tool` | one tool of the civilization's, without its template's arguments |
-| `account_agent` | one agent an account holds on the civilization |
-| `agent_template` | one agent template, without its arguments |
-| `tool_template` | one tool template, without its arguments |
-| `agent_template_arguments` | one agent template's arguments, alone |
-| `tool_template_arguments` | one tool template's arguments, alone |
-| `image_readme` | an image's readme |
-| `image_schema` | the schema of an image's arguments |
-| `image_info` | the rest of what an image says of itself |
-| `image_source` | the GitHub source an image is built from, at the registry |
-| `image_supported_diverge_version` | the version of Diverge an image is built for, at the registry |
+| `diverge_version` | the version of Diverge it runs |
+| `agent`, `tool` | one of its agents or tools |
+| `account_agent` | one agent an account holds |
 
-The [document](.diverge/DIVERGE.md) says how to give an agent the
-tool, and the rest.
+| templates | |
+|---|---|
+| `agent_template`, `tool_template` | one template, with its image |
+| `agent_template_arguments`, `tool_template_arguments` | one template's arguments, alone |
+
+| images | |
+|---|---|
+| `image_readme`, `image_schema`, `image_info` | what an image says of itself, from the civilization or from registry.diverge.network |
+| `image_source`, `image_supported_diverge_version` | what registry.diverge.network states of an image |
+
+Any agent that has Lookup can read every template's arguments, and any
+credential among them. The [document](.diverge/DIVERGE.md) says how to give
+an agent the tool, and the rest.
 
 What follows is for building and releasing the image.
 

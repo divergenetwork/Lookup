@@ -36,24 +36,27 @@ pub struct DivergeRepository {
     pub name: String,
 }
 
-/// What the two tools of what the registry states of an image take.
+/// An image, by its digest, and the repository at registry.diverge.network
+/// to ask of it, where one is named.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StatedOf {
     /// The image's digest: `sha256:…`.
     pub digest: String,
-    /// The repository at registry.diverge.network to ask. Absent, the
-    /// public repositories that hold the digest are looked up and asked.
+    /// The repository at registry.diverge.network to ask, `{owner, name}`.
+    /// Absent, each public repository there that holds the digest is
+    /// asked.
     #[serde(default)]
     pub diverge_repository: Option<DivergeRepository>,
 }
 
-/// What the three tools of an image take.
+/// An image.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ImageOf {
-    /// The image, as a template names it: its `digest`, and the
-    /// `references` it may be fetched by, each `{"registry":…,"name":…}`.
+    /// The image, as a template's `image` gives it: its `digest`, and
+    /// the `references` it may be fetched by, each
+    /// `{"registry":…,"name":…}`. The references may be left out.
     pub image: Image,
 }
 
@@ -62,7 +65,7 @@ pub struct ImageOf {
 #[serde(deny_unknown_fields)]
 pub struct Nothing {}
 
-/// What `agent` takes.
+/// An agent of the civilization's.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Agent {
@@ -71,18 +74,20 @@ pub struct Agent {
     pub agent: reference::Agent,
 }
 
-/// What `tool` takes.
+/// A tool of the civilization's.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ToolOf {
     /// The tool: its template, by id, and whose it is. `"owner"` is
     /// `{"agent":{"name":…}}` or `{"agent":{"template":…,"index":…}}`
-    /// for one agent's own, or `"template"` for the one every agent
-    /// given the template shares.
+    /// for one agent's own; `"template"` for the one every agent given
+    /// the template shares; or `{"civilization":{"civilization":…}}` for
+    /// one another civilization runs. An agent's `tools` names each tool
+    /// it has by its template.
     pub tool: reference::Tool,
 }
 
-/// What `account_agent` takes.
+/// An agent an account holds on the civilization.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AccountAgentOf {
@@ -94,7 +99,7 @@ pub struct AccountAgentOf {
     pub agent: AccountAgent,
 }
 
-/// What the four tools of a template take.
+/// A template, by its id.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Template {
@@ -118,19 +123,19 @@ fn arguments_of(answered: Value) -> Result<Value, String> {
 /// tool and how: say what it does and what it answers.
 pub fn all() -> Vec<Tool> {
     vec![
-        tool::<Nothing>("diverge_version", "The version of Diverge the civilization this tool runs on is at, as `1.1.1` is."),
-        tool::<Agent>("agent", "One agent of the civilization's, by its name or by its template and index: as `agents get` answers it, with its template, whether it is deployed and active, its tools and its permissions."),
-        tool::<ToolOf>("tool", "One tool of the civilization's, by its template and whose it is: as `tools get` answers it, with its owner, its mode and scope, the agents that have it, whether it is deployed and active, and its permissions. Its template's arguments are never shown."),
-        tool::<AccountAgentOf>("account_agent", "One agent an account holds on the civilization, by the account's identity and the agent's civilization, template and index: as `accounts agents get` answers it, with the tools attached to it and when it expires."),
-        tool::<Template>("agent_template", "One agent template, by its id, as an agent's `template` names it: as `agents templates get` answers it, with its image, by digest and references, and its memory and disk. Its arguments are `agent_template_arguments`."),
-        tool::<Template>("tool_template", "One tool template, by its id, as a tool's `template` names it: as `tools templates get` answers it, with its image, by digest and references, and its memory and disk. Its arguments are `tool_template_arguments`."),
-        tool::<Template>("agent_template_arguments", "One agent template's arguments, by its id, and nothing else. They may carry a credential: ask for them only when they are needed."),
-        tool::<Template>("tool_template_arguments", "One tool template's arguments, by its id, and nothing else. They may carry a credential: ask for them only when they are needed."),
-        tool::<ImageOf>("image_readme", "An image's readme, by its digest and references: the body of its `DIVERGE.md`, as Markdown. It says what the image does and how to set it up. Read from the civilization, or from registry.diverge.network where the civilization cannot."),
-        tool::<ImageOf>("image_schema", "The JSON Schema of an image's arguments, by its digest and references: what the `arguments` of a template of it may be. Read from the civilization, or from registry.diverge.network where the civilization cannot."),
-        tool::<ImageOf>("image_info", "What an image says of itself, by its digest and references, less its readme and schema: its `type`, `name`, `description`, `memory` and `disk`, and a tool's `mode`, `scope`, `frontend` and `api`, or an agent's `chat` and `structured_decisions`. Read from the civilization, or from registry.diverge.network where the civilization cannot."),
-        tool::<StatedOf>("image_source", "The GitHub source an image is built from, as registry.diverge.network states it: `github_source`, its `repository` and `commit`, or null where none is stated; and `diverge_repository`, the repository at registry.diverge.network that states it, as `owner/name`. Asked of `diverge_repository`, `{owner, name}`, where given, or else of each public repository that holds the digest, the first that states one."),
-        tool::<StatedOf>("image_supported_diverge_version", "The version of Diverge an image is built for, as registry.diverge.network states it: `diverge_version`, or null where none is stated; and `diverge_repository`, the repository at registry.diverge.network that states it, as `owner/name`. Asked of `diverge_repository`, `{owner, name}`, where given, or else of each public repository that holds the digest, the first that states one."),
+        tool::<Nothing>("diverge_version", "The version of Diverge this civilization runs, as `1.1.1`."),
+        tool::<Agent>("agent", "One agent of the civilization's, by its name or by its template and index, as `agents get` answers it: its template, whether it is deployed and active, the tools it has, and its permissions. Its image is its template's: `agent_template`."),
+        tool::<ToolOf>("tool", "One tool of the civilization's, by its template and whose it is, as `tools get` answers it: its template with its image, its owner, its mode and scope, the agents that have it, whether it is deployed and active, and its permissions. Never its template's arguments: those are `tool_template_arguments`."),
+        tool::<AccountAgentOf>("account_agent", "One agent an account holds on the civilization, by the account's identity and the agent's civilization, template and index, as `accounts agents get` answers it: the tools attached to it, whether each is connected, and when it expires."),
+        tool::<Template>("agent_template", "One agent template, by its id, as an agent's `template` names it, as `agents templates get` answers it: its image, by digest and references, and its memory and disk. Never its arguments: those are `agent_template_arguments`."),
+        tool::<Template>("tool_template", "One tool template, by its id, as a tool's `template` names it, as `tools templates get` answers it: its image, by digest and references, and its memory and disk. Never its arguments: those are `tool_template_arguments`."),
+        tool::<Template>("agent_template_arguments", "One agent template's arguments, by its id, and nothing else. They may carry a credential: ask only when they are needed."),
+        tool::<Template>("tool_template_arguments", "One tool template's arguments, by its id, and nothing else. They may carry a credential: ask only when they are needed."),
+        tool::<ImageOf>("image_readme", "An image's readme, as Markdown: what it does, and how to set it up. Read by the civilization, or, where it cannot, from registry.diverge.network."),
+        tool::<ImageOf>("image_schema", "The JSON Schema of an image's arguments: what the `arguments` of a template of it may be. Read by the civilization, or, where it cannot, from registry.diverge.network."),
+        tool::<ImageOf>("image_info", "What an image says of itself, less its readme and schema: its `type`, `name`, `description`, `memory` and `disk`, and a tool's `mode`, `scope`, `frontend` and `api`, or an agent's `chat` and `structured_decisions`. Read by the civilization, or, where it cannot, from registry.diverge.network."),
+        tool::<StatedOf>("image_source", "The GitHub repository and commit an image is built from, as registry.diverge.network states it. Answers `github_source`, `{repository, commit}`, or null where none is stated; and `diverge_repository`, `owner/name`, the repository there that states it."),
+        tool::<StatedOf>("image_supported_diverge_version", "The version of Diverge an image is built for, as registry.diverge.network states it. Answers `diverge_version`, or null where none is stated; and `diverge_repository`, `owner/name`, the repository there that states it."),
     ]
 }
 
