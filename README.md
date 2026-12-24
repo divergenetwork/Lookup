@@ -13,6 +13,9 @@ looks things up about Diverge with it.
 | `tool_template` | one tool template, without its arguments |
 | `agent_template_arguments` | one agent template's arguments, alone |
 | `tool_template_arguments` | one tool template's arguments, alone |
+| `image_readme` | an image's readme |
+| `image_schema` | the schema of an image's arguments |
+| `image_info` | the rest of what an image says of itself |
 
 The [document](.diverge/DIVERGE.md) says how to give an agent the
 tool, and the rest.

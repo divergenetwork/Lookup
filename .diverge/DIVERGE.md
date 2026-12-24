@@ -53,6 +53,9 @@ An agent sees each tool as `lookup_<name>`.
 | `tool_template` | one tool template, with its image |
 | `agent_template_arguments` | one agent template's arguments, alone |
 | `tool_template_arguments` | one tool template's arguments, alone |
+| `image_readme` | an image's readme, by its digest and references |
+| `image_schema` | the schema of an image's arguments |
+| `image_info` | the rest of what an image says of itself: its type, name, description, memory, disk |
 
 `agent`, `tool`, `account_agent`, `agent_template` and `tool_template` answer what
 `diverge run agents get`, `tools get`, `accounts agents get`, `agents templates get` and
