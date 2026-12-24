@@ -5,17 +5,28 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use diverge_sdk::container_proxy::inside::register::request::Request;
 use diverge_sdk::container_proxy::inside::register::response::Response;
+use diverge_sdk::shared::permission::{Grant, Reach, accounts, agents, tools};
 use serde_json::{Value, json};
 
 use crate::arguments::Arguments;
 use crate::state::Shared;
 
+/// What the tool asks of the civilization: to `get` any agent, any tool,
+/// and any agent any account holds. Nothing else: not a tool's
+/// arguments, which may carry a credential.
+fn permissions() -> Vec<Grant> {
+    vec![
+        Grant::Agents(agents::Permission::Over { actions: vec![agents::Over::Get], within: agents::Within::Any }),
+        Grant::Tools(tools::Permission::Over { actions: vec![tools::Over::Get], within: tools::Within::Any }),
+        Grant::Accounts(accounts::Permission::Over { actions: vec![accounts::Over::AgentsGet], within: Reach::Any }),
+    ]
+}
+
 /// `POST /register`. The rules:
 ///
 /// 1. Arguments that are not [`Arguments`] are `400`, with why.
 /// 2. A second registration is `409`, whatever it carries.
-/// 3. Otherwise `200`, asking for nothing: what the tool asks of the
-///    civilization needs no grant, and a tool declares no tools.
+/// 3. Otherwise `200`, with [`permissions`]. A tool declares no tools.
 pub async fn register(State(state): State<Shared>, Json(request): Json<Request>) -> Result<(StatusCode, Json<Response>), (StatusCode, Json<Value>)> {
     // Rule 1.
     serde_json::from_value::<Arguments>(request.arguments.clone()).map_err(|error| (StatusCode::BAD_REQUEST, Json(json!({ "kind": "arguments", "error": error.to_string() }))))?;
@@ -24,5 +35,22 @@ pub async fn register(State(state): State<Shared>, Json(request): Json<Request>)
         return Err((StatusCode::CONFLICT, Json(json!({ "kind": "registered", "error": "already registered, and it never changes" }))));
     }
     // Rule 3.
-    Ok((StatusCode::OK, Json(Response { dependencies: Vec::new(), permissions: Vec::new() })))
+    Ok((StatusCode::OK, Json(Response { dependencies: Vec::new(), permissions: permissions() })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_tool_asks_to_get_agents_tools_and_accounts_agents_and_nothing_else() {
+        assert_eq!(
+            serde_json::to_value(permissions()).expect("the grants are JSON"),
+            json!([
+                { "agents": { "actions": ["get"], "within": "any" } },
+                { "tools": { "actions": ["get"], "within": "any" } },
+                { "accounts": { "actions": ["agents_get"], "within": "any" } },
+            ])
+        );
+    }
 }

@@ -6,6 +6,9 @@ looks things up about Diverge with it.
 | tool | what it does |
 |---|---|
 | `diverge_version` | the version of Diverge the agent's civilization runs |
+| `agent` | one agent of the civilization's |
+| `tool` | one tool of the civilization's, without its template's arguments |
+| `account_agent` | one agent an account holds on the civilization |
 
 The [document](.diverge/DIVERGE.md) says how to give an agent the
 tool, and the rest.

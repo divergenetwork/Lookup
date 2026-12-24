@@ -13,23 +13,64 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use diverge_sdk::civilization::endpoints::accounts::Reference;
+use diverge_sdk::civilization::reference;
+use diverge_sdk::shared::mcp::attestation::AccountAgent;
+
 use crate::NAME;
 use crate::state::Shared;
 
 /// Every tool's name, in the order they are listed.
-pub const NAMES: [&str; 1] = ["diverge_version"];
+pub const NAMES: [&str; 4] = ["diverge_version", "agent", "tool", "account_agent"];
 
 /// Nothing: `{}`.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Nothing {}
 
+/// What `agent` takes.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Agent {
+    /// The agent: by its name, `{"name":…}`, or by its template and
+    /// index, `{"template":…,"index":…}`.
+    pub agent: reference::Agent,
+}
+
+/// What `tool` takes.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ToolOf {
+    /// The tool: its template, by id, and whose it is. `"owner"` is
+    /// `{"agent":{"name":…}}` or `{"agent":{"template":…,"index":…}}`
+    /// for one agent's own, or `"template"` for the one every agent
+    /// given the template shares.
+    pub tool: reference::Tool,
+}
+
+/// What `account_agent` takes.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AccountAgentOf {
+    /// The account that holds the agent, by its identity:
+    /// `{"issuer":…,"subject":…}`.
+    pub account: Reference,
+    /// The agent: the civilization it is of, by that civilization's
+    /// identity, and its template and index there.
+    pub agent: AccountAgent,
+}
+
 /// Every tool, as `tools/list` states them.
 ///
 /// A description is what an agent reads to decide whether to call the
 /// tool and how: say what it does and what it answers.
 pub fn all() -> Vec<Tool> {
-    vec![tool::<Nothing>("diverge_version", "The version of Diverge the civilization this tool runs on is at, as `1.1.1` is.")]
+    vec![
+        tool::<Nothing>("diverge_version", "The version of Diverge the civilization this tool runs on is at, as `1.1.1` is."),
+        tool::<Agent>("agent", "One agent of the civilization's, by its name or by its template and index: as `agents get` answers it, with its template, whether it is deployed and active, its tools and its permissions."),
+        tool::<ToolOf>("tool", "One tool of the civilization's, by its template and whose it is: as `tools get` answers it, with its owner, its mode and scope, the agents that have it, whether it is deployed and active, and its permissions. Its template's arguments are never shown."),
+        tool::<AccountAgentOf>("account_agent", "One agent an account holds on the civilization, by the account's identity and the agent's civilization, template and index: as `accounts agents get` answers it, with the tools attached to it and when it expires."),
+    ]
 }
 
 /// Call the tool `name` with `arguments`. A tool's own failure is its
@@ -40,6 +81,18 @@ async fn call(state: &Shared, name: &str, arguments: JsonObject) -> CallToolResu
             "diverge_version" => {
                 parameters::<Nothing>(arguments)?;
                 Value::String(state.civilization.version(&state.client).await?)
+            }
+            "agent" => {
+                let Agent { agent } = parameters(arguments)?;
+                state.civilization.agent(&state.client, agent).await?
+            }
+            "tool" => {
+                let ToolOf { tool } = parameters(arguments)?;
+                state.civilization.tool(&state.client, tool).await?
+            }
+            "account_agent" => {
+                let AccountAgentOf { account, agent } = parameters(arguments)?;
+                state.civilization.account_agent(&state.client, account, agent).await?
             }
             _ => return Err(format!("there is no tool named {name}")),
         })
@@ -104,5 +157,24 @@ mod tests {
         let mut given = JsonObject::new();
         given.insert("verbose".to_string(), Value::Bool(true));
         assert!(parameters::<Nothing>(given).is_err());
+    }
+
+    fn given(value: Value) -> JsonObject {
+        value.as_object().expect("an object").clone()
+    }
+
+    #[test]
+    fn an_agent_a_tool_and_an_accounts_agent_are_named_as_the_civilization_names_them() {
+        assert!(parameters::<Agent>(given(serde_json::json!({ "agent": { "name": "echo" } }))).is_ok());
+        assert!(parameters::<Agent>(given(serde_json::json!({ "agent": { "template": "9f2c", "index": 2 } }))).is_ok());
+        assert!(parameters::<Agent>(given(serde_json::json!({ "agent": "echo" }))).is_err());
+        assert!(parameters::<ToolOf>(given(serde_json::json!({ "tool": { "template": "77aa", "owner": "template" } }))).is_ok());
+        assert!(parameters::<ToolOf>(given(serde_json::json!({ "tool": { "template": "77aa", "owner": { "agent": { "name": "echo" } } } }))).is_ok());
+        assert!(parameters::<ToolOf>(given(serde_json::json!({ "tool": { "template": "77aa" } }))).is_err());
+        let agent = serde_json::json!({ "civilization_issuer": "https://identity.diverge.network", "civilization_subject": "acme", "template": "9f2c", "index": 2 });
+        let account = serde_json::json!({ "issuer": "https://identity.diverge.network", "subject": "github.12345" });
+        assert!(parameters::<AccountAgentOf>(given(serde_json::json!({ "account": account, "agent": agent }))).is_ok());
+        assert!(parameters::<AccountAgentOf>(given(serde_json::json!({ "agent": agent }))).is_err());
+        assert!(parameters::<AccountAgentOf>(given(serde_json::json!({ "account": account, "agent": agent, "relay": [] }))).is_err());
     }
 }

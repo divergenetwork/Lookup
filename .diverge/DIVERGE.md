@@ -18,7 +18,8 @@
 ---
 # Lookup
 
-Looks things up about Diverge for an agent: the version of Diverge its civilization runs.
+Looks things up about Diverge for an agent: the version of Diverge its civilization runs, and any of
+its agents, its tools, and the agents its accounts hold.
 
 ## Setting it up
 
@@ -45,9 +46,17 @@ An agent sees each tool as `lookup_<name>`.
 | tool | what it does |
 |---|---|
 | `diverge_version` | the version of Diverge the civilization runs, as `1.1.1` |
+| `agent` | one agent of the civilization's, by its name or by its template and index |
+| `tool` | one tool of the civilization's, by its template and whose it is |
+| `account_agent` | one agent an account holds on the civilization |
+
+Each of the last three answers what `diverge run agents get`, `tools get` and `accounts agents get`
+answer.
 
 ## What it is allowed to do
 
-Nothing beyond reading what it reports. It changes nothing, and keeps nothing.
+It looks up any agent, any tool, and any agent any account holds, and nothing more. It never sees a
+tool's template's arguments, changes nothing, and keeps nothing. Any agent that has Lookup can see
+everything it can.
 
 Source: [github.com/divergenetwork/Lookup](https://github.com/divergenetwork/Lookup).
