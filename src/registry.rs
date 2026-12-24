@@ -89,10 +89,14 @@ fn address(segments: &[&str]) -> Result<reqwest::Url, String> {
     Ok(url)
 }
 
-/// Ask the registry `GET` at `segments`: the body, where it answered
-/// with success; or what it said instead.
-async fn get(http: &reqwest::Client, segments: &[&str]) -> Result<(u16, String), String> {
-    let response = http.get(address(segments)?).send().await.map_err(|error| format!("could not be asked: {error}"))?;
+/// Ask the registry `GET` at `segments`, with `query`: its status and
+/// its body.
+async fn get(http: &reqwest::Client, segments: &[&str], query: &[(&str, String)]) -> Result<(u16, String), String> {
+    let mut url = address(segments)?;
+    if !query.is_empty() {
+        url.query_pairs_mut().extend_pairs(query.iter().map(|(name, value)| (*name, value.as_str())));
+    }
+    let response = http.get(url).send().await.map_err(|error| format!("could not be asked: {error}"))?;
     let status = response.status().as_u16();
     let body = response.text().await.map_err(|error| format!("answered what could not be read: {error}"))?;
     Ok((status, body))
@@ -100,7 +104,7 @@ async fn get(http: &reqwest::Client, segments: &[&str]) -> Result<(u16, String),
 
 /// The public repositories that hold `digest`: rule 1's second way.
 async fn lookup(http: &reqwest::Client, digest: &str) -> Result<Vec<Repository>, String> {
-    let (status, body) = get(http, &["digests", digest]).await.map_err(|why| format!("{HOST} {why}"))?;
+    let (status, body) = get(http, &["digests", digest], &[]).await.map_err(|why| format!("{HOST} {why}"))?;
     match status {
         200..300 => {
             let answered: Value = serde_json::from_str(&body).map_err(|error| format!("{HOST} answered what does not read as JSON: {error}"))?;
@@ -114,7 +118,7 @@ async fn lookup(http: &reqwest::Client, digest: &str) -> Result<Vec<Repository>,
 
 /// `what` of the image `digest`, from one repository.
 async fn fetch(http: &reqwest::Client, at: &Repository, digest: &str, what: What) -> Result<Value, String> {
-    let (status, body) = get(http, &["namespaces", &at.namespace, "repositories", &at.repository, what.path(), digest]).await?;
+    let (status, body) = get(http, &["namespaces", &at.namespace, "repositories", &at.repository, what.path(), digest], &[]).await?;
     match (status, what) {
         (200..300, What::Readme) => Ok(Value::String(body)),
         (200..300, _) => serde_json::from_str(&body).map_err(|error| format!("answered what does not read as JSON: {error}")),
@@ -140,6 +144,110 @@ pub async fn read(http: &reqwest::Client, image: &Image, what: What) -> Result<V
         }
     }
     Err(format!("{HOST} did not have it {how}: {}", failures.join("; ")))
+}
+
+/// What the registry states of an image, in a repository that holds it:
+/// a member of the image's item in that repository's list of images.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stated {
+    /// The version of Diverge it is built for.
+    DivergeVersion,
+    /// The GitHub source it is built from.
+    GithubSource,
+}
+
+impl Stated {
+    /// The member, as the registry and the tool's answer name it.
+    fn member(self) -> &'static str {
+        match self {
+            Stated::DivergeVersion => "diverge_version",
+            Stated::GithubSource => "github_source",
+        }
+    }
+}
+
+/// A repository named by the caller, checked.
+pub fn named(owner: &str, repository: &str) -> Result<Repository, String> {
+    let fits = |name: &str| !name.is_empty() && !name.contains(['/', '?', '#', '%', ' ']);
+    if !fits(owner) || !fits(repository) {
+        return Err(format!("`owner` and `repository` are a namespace and a repository's name there, and {owner:?} and {repository:?} are not"));
+    }
+    Ok(Repository { namespace: owner.to_string(), repository: repository.to_string() })
+}
+
+/// The item for `digest` among a page of a repository's images.
+fn item(answered: &Value, digest: &str) -> Option<Value> {
+    answered.get("results").and_then(Value::as_array)?.iter().find(|item| item.get("digest").and_then(Value::as_str) == Some(digest)).cloned()
+}
+
+/// The item for `digest` in `at`'s list of images, read a page at a time
+/// from the newest: `None` where the repository holds it under no item
+/// of its own.
+async fn manifest(http: &reqwest::Client, at: &Repository, digest: &str) -> Result<Option<Value>, String> {
+    let mut page = 1u64;
+    loop {
+        let (status, body) = get(http, &["namespaces", &at.namespace, "repositories", &at.repository, "manifests"], &[("page", page.to_string())]).await?;
+        if !(200..300).contains(&status) {
+            return Err(format!("answered {status}"));
+        }
+        let answered: Value = serde_json::from_str(&body).map_err(|error| format!("answered what does not read as JSON: {error}"))?;
+        if let Some(found) = item(&answered, digest) {
+            return Ok(Some(found));
+        }
+        // The count bounds the pages, whatever `next` says.
+        let more = answered.get("next").is_some_and(|next| !next.is_null());
+        let total = answered.get("count").and_then(Value::as_u64).unwrap_or(0);
+        if !more || page * 10 >= total {
+            return Ok(None);
+        }
+        page += 1;
+    }
+}
+
+/// The answer, from what each repository asked answered, in order: the
+/// first that states it; or, where those that hold the image state
+/// nothing, `null`, with the first of them; or every reason none holds it.
+fn chosen(asked: Vec<(Repository, Result<Option<Value>, String>)>, stated: Stated) -> Result<Value, String> {
+    let member = stated.member();
+    let mut holding: Option<Repository> = None;
+    let mut failures = Vec::new();
+    for (at, answered) in asked {
+        match answered {
+            Ok(Some(item)) => match item.get(member) {
+                Some(said) if !said.is_null() => return Ok(serde_json::json!({ "repository": at.to_string(), member: said })),
+                _ => {
+                    holding.get_or_insert(at);
+                }
+            },
+            Ok(None) => failures.push(format!("{at} holds it under no image of its own")),
+            Err(why) => failures.push(format!("{at} {why}")),
+        }
+    }
+    match holding {
+        Some(at) => Ok(serde_json::json!({ "repository": at.to_string(), member: Value::Null })),
+        None => Err(format!("{HOST} did not have it: {}", failures.join("; "))),
+    }
+}
+
+/// What the registry states of the image `digest`: in `at`, where it is
+/// named; or else in the public repositories that hold the digest, found
+/// by looking it up.
+pub async fn stated(http: &reqwest::Client, digest: &str, at: Option<Repository>, stated: Stated) -> Result<Value, String> {
+    let repositories = match at {
+        Some(at) => vec![at],
+        None => lookup(http, digest).await?,
+    };
+    let mut asked = Vec::new();
+    for at in repositories {
+        let answered = manifest(http, &at, digest).await;
+        let states = matches!(&answered, Ok(Some(item)) if item.get(stated.member()).is_some_and(|said| !said.is_null()));
+        asked.push((at, answered));
+        // The first that states it is the answer: none after it is asked.
+        if states {
+            break;
+        }
+    }
+    chosen(asked, stated)
 }
 
 #[cfg(test)]
@@ -177,6 +285,52 @@ mod tests {
         ] });
         assert_eq!(places(&answered).iter().map(ToString::to_string).collect::<Vec<_>>(), ["diverge/time", "ronald/time"]);
         assert!(places(&json!({ "digest": "sha256:aa", "repositories": [] })).is_empty());
+    }
+
+    fn at(name: &str) -> Repository {
+        repository(name).expect("a repository")
+    }
+
+    #[test]
+    fn a_named_repository_is_an_owner_and_a_name() {
+        assert_eq!(named("diverge", "time"), Ok(at("diverge/time")));
+        for (owner, name) in [("", "time"), ("diverge", ""), ("a/b", "time"), ("diverge", "t?me")] {
+            assert!(named(owner, name).is_err(), "{owner} {name}");
+        }
+    }
+
+    #[test]
+    fn an_images_item_is_found_by_its_digest() {
+        let page = json!({ "count": 2, "next": null, "results": [{ "digest": "sha256:aa", "diverge_version": "1.1.1" }, { "digest": "sha256:bb", "diverge_version": null }] });
+        assert_eq!(item(&page, "sha256:bb"), Some(json!({ "digest": "sha256:bb", "diverge_version": null })));
+        assert_eq!(item(&page, "sha256:cc"), None);
+    }
+
+    #[test]
+    fn the_answer_is_the_first_that_states_it() {
+        let source = json!({ "repository": "divergenetwork/Time", "commit": "0ea8607" });
+        let asked = vec![
+            (at("ronald/time"), Ok(Some(json!({ "digest": "sha256:aa", "github_source": null })))),
+            (at("diverge/time"), Ok(Some(json!({ "digest": "sha256:aa", "github_source": source })))),
+        ];
+        assert_eq!(chosen(asked, Stated::GithubSource), Ok(json!({ "repository": "diverge/time", "github_source": source })));
+    }
+
+    #[test]
+    fn where_nothing_is_stated_it_is_null_with_the_first_that_holds_it() {
+        let asked = vec![
+            (at("acme/time"), Err("answered 500".to_string())),
+            (at("ronald/time"), Ok(Some(json!({ "digest": "sha256:aa" })))),
+            (at("diverge/time"), Ok(Some(json!({ "digest": "sha256:aa", "diverge_version": null })))),
+        ];
+        assert_eq!(chosen(asked, Stated::DivergeVersion), Ok(json!({ "repository": "ronald/time", "diverge_version": null })));
+    }
+
+    #[test]
+    fn where_none_holds_it_every_reason_is_said() {
+        let asked = vec![(at("diverge/time"), Ok(None)), (at("ronald/time"), Err("answered 401".to_string()))];
+        let why = chosen(asked, Stated::DivergeVersion).expect_err("none holds it");
+        assert!(why.contains("diverge/time holds it under no image of its own") && why.contains("ronald/time answered 401"), "{why}");
     }
 
     #[test]

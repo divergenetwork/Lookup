@@ -20,11 +20,33 @@ use diverge_sdk::shared::mcp::attestation::AccountAgent;
 
 use crate::NAME;
 use crate::image;
-use crate::registry::What;
+use crate::registry::{self, Stated, What};
 use crate::state::Shared;
 
 /// Every tool's name, in the order they are listed.
-pub const NAMES: [&str; 11] = ["diverge_version", "agent", "tool", "account_agent", "agent_template", "tool_template", "agent_template_arguments", "tool_template_arguments", "image_readme", "image_schema", "image_info"];
+pub const NAMES: [&str; 13] = ["diverge_version", "agent", "tool", "account_agent", "agent_template", "tool_template", "agent_template_arguments", "tool_template_arguments", "image_readme", "image_schema", "image_info", "image_source", "image_supported_diverge_version"];
+
+/// A repository at registry.diverge.network.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RegistryRepository {
+    /// The account that owns it, by its username: `diverge`.
+    pub owner: String,
+    /// The repository's name there: `time`.
+    pub repository: String,
+}
+
+/// What the two tools of what the registry states of an image take.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StatedOf {
+    /// The image's digest: `sha256:…`.
+    pub digest: String,
+    /// The repository at registry.diverge.network to ask. Absent, the
+    /// public repositories that hold the digest are looked up and asked.
+    #[serde(default)]
+    pub registry_repository: Option<RegistryRepository>,
+}
 
 /// What the three tools of an image take.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -107,6 +129,8 @@ pub fn all() -> Vec<Tool> {
         tool::<ImageOf>("image_readme", "An image's readme, by its digest and references: the body of its `DIVERGE.md`, as Markdown. It says what the image does and how to set it up. Read from the civilization, or from registry.diverge.network where the civilization cannot."),
         tool::<ImageOf>("image_schema", "The JSON Schema of an image's arguments, by its digest and references: what the `arguments` of a template of it may be. Read from the civilization, or from registry.diverge.network where the civilization cannot."),
         tool::<ImageOf>("image_info", "What an image says of itself, by its digest and references, less its readme and schema: its `type`, `name`, `description`, `memory` and `disk`, and a tool's `mode`, `scope`, `frontend` and `api`, or an agent's `chat` and `structured_decisions`. Read from the civilization, or from registry.diverge.network where the civilization cannot."),
+        tool::<StatedOf>("image_source", "The GitHub source an image is built from, as registry.diverge.network states it: `github_source`, its `repository` and `commit`, or null where none is stated; and the registry `repository` that states it. Asked of `registry_repository` where given, or else of each public repository that holds the digest, the first that states one."),
+        tool::<StatedOf>("image_supported_diverge_version", "The version of Diverge an image is built for, as registry.diverge.network states it: `diverge_version`, or null where none is stated; and the registry `repository` that states it. Asked of `registry_repository` where given, or else of each public repository that holds the digest, the first that states one."),
     ]
 }
 
@@ -155,6 +179,12 @@ async fn call(state: &Shared, name: &str, arguments: JsonObject) -> CallToolResu
                     _ => What::Info,
                 };
                 image::read(state, image, what).await?
+            }
+            "image_source" | "image_supported_diverge_version" => {
+                let StatedOf { digest, registry_repository } = parameters(arguments)?;
+                let at = registry_repository.map(|named| registry::named(&named.owner, &named.repository)).transpose()?;
+                let stated = if name == "image_source" { Stated::GithubSource } else { Stated::DivergeVersion };
+                registry::stated(&state.http, &digest, at, stated).await?
             }
             _ => return Err(format!("there is no tool named {name}")),
         })
@@ -256,6 +286,15 @@ mod tests {
         assert!(parameters::<ImageOf>(given(serde_json::json!({ "image": { "digest": "sha256:aa" } }))).is_ok());
         assert!(parameters::<ImageOf>(given(serde_json::json!({ "image": "sha256:aa" }))).is_err());
         assert!(parameters::<ImageOf>(given(serde_json::json!({ "digest": "sha256:aa" }))).is_err());
+    }
+
+    #[test]
+    fn a_registry_repository_is_both_members_or_none() {
+        assert!(parameters::<StatedOf>(given(serde_json::json!({ "digest": "sha256:aa" }))).is_ok());
+        assert!(parameters::<StatedOf>(given(serde_json::json!({ "digest": "sha256:aa", "registry_repository": { "owner": "diverge", "repository": "time" } }))).is_ok());
+        assert!(parameters::<StatedOf>(given(serde_json::json!({ "digest": "sha256:aa", "registry_repository": { "owner": "diverge" } }))).is_err());
+        assert!(parameters::<StatedOf>(given(serde_json::json!({ "digest": "sha256:aa", "registry_repository": { "repository": "time" } }))).is_err());
+        assert!(parameters::<StatedOf>(given(serde_json::json!({ "digest": "sha256:aa", "owner": "diverge", "repository": "time" }))).is_err());
     }
 
     #[test]
