@@ -2,13 +2,11 @@
 //! what is asked of it. Its version needs no grant; each `get` needs
 //! the one [`register`](crate::register) declares for it.
 
-use diverge_sdk::civilization::endpoints::accounts::Reference;
-use diverge_sdk::civilization::endpoints::{accounts, agents, images, info, tools};
+use diverge_sdk::civilization::endpoints::{agents, images, info, tools};
 use diverge_sdk::civilization::reference;
 use diverge_sdk::container_proxy::inside::Client;
 use diverge_sdk::shared::containers::info::Document;
 use diverge_sdk::shared::containers::request::Image;
-use diverge_sdk::shared::mcp::attestation::AccountAgent;
 use diverge_sdk::wire::client::handle::Handle;
 use serde_json::Value;
 use tokio::sync::Mutex;
@@ -78,21 +76,6 @@ impl Civilization {
             Err(error) => Err(self.lost(error).await),
         };
         found("tool", answered)
-    }
-
-    /// One agent an account holds on the civilization, as its
-    /// `accounts agents get` answers it.
-    pub async fn account_agent(&self, client: &Client, account: Reference, agent: AccountAgent) -> Result<Value, String> {
-        let handle = self.handle(client).await?;
-        let request = accounts::agents::get::client::request::Frame { account: Some(account), agent, relay: None };
-        let answered = match accounts::agents::get::client::execute::execute(&handle, &request).await {
-            Ok(accounts::agents::get::server::response::Frame::Found(agent)) => Ok(Some(agent)),
-            Ok(accounts::agents::get::server::response::Frame::NotFound) => Ok(None),
-            Ok(accounts::agents::get::server::response::Frame::Forbidden) => Err(FORBIDDEN.to_string()),
-            Ok(accounts::agents::get::server::response::Frame::Error(error)) => Err(error.0.to_string()),
-            Err(error) => Err(self.lost(error).await),
-        };
-        found("agent of that account's", answered)
     }
 
     /// One agent template, as `agents templates get` answers it: with

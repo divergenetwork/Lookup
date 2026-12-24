@@ -13,10 +13,8 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use diverge_sdk::civilization::endpoints::accounts::Reference;
 use diverge_sdk::civilization::reference;
 use diverge_sdk::shared::containers::request::Image;
-use diverge_sdk::shared::mcp::attestation::AccountAgent;
 
 use crate::NAME;
 use crate::image;
@@ -24,7 +22,7 @@ use crate::registry::{self, Stated, What};
 use crate::state::Shared;
 
 /// Every tool's name, in the order they are listed.
-pub const NAMES: [&str; 13] = ["diverge_version", "agent", "tool", "account_agent", "agent_template", "tool_template", "agent_template_arguments", "tool_template_arguments", "image_readme", "image_schema", "image_info", "image_source", "image_supported_diverge_version"];
+pub const NAMES: [&str; 12] = ["diverge_version", "agent", "tool", "agent_template", "tool_template", "agent_template_arguments", "tool_template_arguments", "image_readme", "image_schema", "image_info", "image_source", "image_supported_diverge_version"];
 
 /// A repository at registry.diverge.network.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -81,22 +79,9 @@ pub struct ToolOf {
     /// The tool: its template, by id, and whose it is. `"owner"` is
     /// `{"agent":{"name":…}}` or `{"agent":{"template":…,"index":…}}`
     /// for one agent's own; `"template"` for the one every agent given
-    /// the template shares; or `{"civilization":{"civilization":…}}` for
-    /// one another civilization runs. An agent's `tools` names each tool
-    /// it has by its template.
+    /// the template shares. An agent's `tools` names each tool it has by
+    /// its template.
     pub tool: reference::Tool,
-}
-
-/// An agent an account holds on the civilization.
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct AccountAgentOf {
-    /// The account that holds the agent, by its identity:
-    /// `{"issuer":…,"subject":…}`.
-    pub account: Reference,
-    /// The agent: the civilization it is of, by that civilization's
-    /// identity, and its template and index there.
-    pub agent: AccountAgent,
 }
 
 /// A template, by its id.
@@ -126,7 +111,6 @@ pub fn all() -> Vec<Tool> {
         tool::<Nothing>("diverge_version", "The version of Diverge this civilization runs, as `1.1.1`."),
         tool::<Agent>("agent", "One agent of the civilization's, by its name or by its template and index, as `agents get` answers it: its template, whether it is deployed and active, the tools it has, and its permissions. Its image is its template's: `agent_template`."),
         tool::<ToolOf>("tool", "One tool of the civilization's, by its template and whose it is, as `tools get` answers it: its template with its image, its owner, its mode and scope, the agents that have it, whether it is deployed and active, and its permissions. Never its template's arguments: those are `tool_template_arguments`."),
-        tool::<AccountAgentOf>("account_agent", "One agent an account holds on the civilization, by the account's identity and the agent's civilization, template and index, as `accounts agents get` answers it: the tools attached to it, whether each is connected, and when it expires."),
         tool::<Template>("agent_template", "One agent template, by its id, as an agent's `template` names it, as `agents templates get` answers it: its image, by digest and references, and its memory and disk. Never its arguments: those are `agent_template_arguments`."),
         tool::<Template>("tool_template", "One tool template, by its id, as a tool's `template` names it, as `tools templates get` answers it: its image, by digest and references, and its memory and disk. Never its arguments: those are `tool_template_arguments`."),
         tool::<Template>("agent_template_arguments", "One agent template's arguments, by its id, and nothing else. They may carry a credential: ask only when they are needed."),
@@ -155,10 +139,6 @@ async fn call(state: &Shared, name: &str, arguments: JsonObject) -> CallToolResu
             "tool" => {
                 let ToolOf { tool } = parameters(arguments)?;
                 state.civilization.tool(&state.client, tool).await?
-            }
-            "account_agent" => {
-                let AccountAgentOf { account, agent } = parameters(arguments)?;
-                state.civilization.account_agent(&state.client, account, agent).await?
             }
             "agent_template" => {
                 let Template { id } = parameters(arguments)?;
@@ -263,18 +243,13 @@ mod tests {
     }
 
     #[test]
-    fn an_agent_a_tool_and_an_accounts_agent_are_named_as_the_civilization_names_them() {
+    fn an_agent_and_a_tool_are_named_as_the_civilization_names_them() {
         assert!(parameters::<Agent>(given(serde_json::json!({ "agent": { "name": "echo" } }))).is_ok());
         assert!(parameters::<Agent>(given(serde_json::json!({ "agent": { "template": "9f2c", "index": 2 } }))).is_ok());
         assert!(parameters::<Agent>(given(serde_json::json!({ "agent": "echo" }))).is_err());
         assert!(parameters::<ToolOf>(given(serde_json::json!({ "tool": { "template": "77aa", "owner": "template" } }))).is_ok());
         assert!(parameters::<ToolOf>(given(serde_json::json!({ "tool": { "template": "77aa", "owner": { "agent": { "name": "echo" } } } }))).is_ok());
         assert!(parameters::<ToolOf>(given(serde_json::json!({ "tool": { "template": "77aa" } }))).is_err());
-        let agent = serde_json::json!({ "civilization_issuer": "https://identity.diverge.network", "civilization_subject": "acme", "template": "9f2c", "index": 2 });
-        let account = serde_json::json!({ "issuer": "https://identity.diverge.network", "subject": "github.12345" });
-        assert!(parameters::<AccountAgentOf>(given(serde_json::json!({ "account": account, "agent": agent }))).is_ok());
-        assert!(parameters::<AccountAgentOf>(given(serde_json::json!({ "agent": agent }))).is_err());
-        assert!(parameters::<AccountAgentOf>(given(serde_json::json!({ "account": account, "agent": agent, "relay": [] }))).is_err());
     }
 
     #[test]

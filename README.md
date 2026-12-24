@@ -7,7 +7,6 @@ looks things up with it, for itself. It changes nothing.
 |---|---|
 | `diverge_version` | the version of Diverge it runs |
 | `agent`, `tool` | one of its agents or tools |
-| `account_agent` | one agent an account holds |
 
 | templates | |
 |---|---|
