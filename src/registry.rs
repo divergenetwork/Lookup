@@ -170,7 +170,7 @@ impl Stated {
 pub fn named(owner: &str, repository: &str) -> Result<Repository, String> {
     let fits = |name: &str| !name.is_empty() && !name.contains(['/', '?', '#', '%', ' ']);
     if !fits(owner) || !fits(repository) {
-        return Err(format!("`owner` and `diverge_repository` are a namespace and a repository's name there, and {owner:?} and {repository:?} are not"));
+        return Err(format!("`diverge_repository` is an `owner`, a namespace, and a `name` of a repository there, and {owner:?} and {repository:?} are not"));
     }
     Ok(Repository { namespace: owner.to_string(), repository: repository.to_string() })
 }
