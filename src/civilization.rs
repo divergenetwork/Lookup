@@ -93,6 +93,36 @@ impl Civilization {
         found("agent of that account's", answered)
     }
 
+    /// One agent template, as `agents templates get` answers it: with
+    /// its arguments where `arguments` is true.
+    pub async fn agent_template(&self, client: &Client, id: String, arguments: bool) -> Result<Value, String> {
+        let handle = self.handle(client).await?;
+        let request = agents::templates::get::client::request::Frame { id, arguments, relay: None };
+        let answered = match agents::templates::get::client::execute::execute(&handle, &request).await {
+            Ok(agents::templates::get::server::response::Frame::Found(listed)) => Ok(Some(listed)),
+            Ok(agents::templates::get::server::response::Frame::NotFound) => Ok(None),
+            Ok(agents::templates::get::server::response::Frame::Forbidden) => Err(FORBIDDEN.to_string()),
+            Ok(agents::templates::get::server::response::Frame::Error(error)) => Err(error.0.to_string()),
+            Err(error) => Err(self.lost(error).await),
+        };
+        found("agent template", answered)
+    }
+
+    /// One tool template, as `tools templates get` answers it: with its
+    /// arguments where `arguments` is true.
+    pub async fn tool_template(&self, client: &Client, id: String, arguments: bool) -> Result<Value, String> {
+        let handle = self.handle(client).await?;
+        let request = tools::templates::get::client::request::Frame { id, arguments, relay: None };
+        let answered = match tools::templates::get::client::execute::execute(&handle, &request).await {
+            Ok(tools::templates::get::server::response::Frame::Found(listed)) => Ok(Some(listed)),
+            Ok(tools::templates::get::server::response::Frame::NotFound) => Ok(None),
+            Ok(tools::templates::get::server::response::Frame::Forbidden) => Err(FORBIDDEN.to_string()),
+            Ok(tools::templates::get::server::response::Frame::Error(error)) => Err(error.0.to_string()),
+            Err(error) => Err(self.lost(error).await),
+        };
+        found("tool template", answered)
+    }
+
     /// A connection found gone, forgotten, so the next ask dials again;
     /// and what the ask that found it answers.
     async fn lost(&self, error: impl std::fmt::Display) -> String {

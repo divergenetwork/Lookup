@@ -9,6 +9,8 @@ looks things up about Diverge with it.
 | `agent` | one agent of the civilization's |
 | `tool` | one tool of the civilization's, without its template's arguments |
 | `account_agent` | one agent an account holds on the civilization |
+| `agent_template` | one agent template, with its arguments when asked for |
+| `tool_template` | one tool template, with its arguments when asked for |
 
 The [document](.diverge/DIVERGE.md) says how to give an agent the
 tool, and the rest.

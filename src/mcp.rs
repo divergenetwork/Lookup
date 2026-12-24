@@ -21,7 +21,7 @@ use crate::NAME;
 use crate::state::Shared;
 
 /// Every tool's name, in the order they are listed.
-pub const NAMES: [&str; 4] = ["diverge_version", "agent", "tool", "account_agent"];
+pub const NAMES: [&str; 6] = ["diverge_version", "agent", "tool", "account_agent", "agent_template", "tool_template"];
 
 /// Nothing: `{}`.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -60,6 +60,17 @@ pub struct AccountAgentOf {
     pub agent: AccountAgent,
 }
 
+/// What `agent_template` and `tool_template` take.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Template {
+    /// The template's id, as an agent's or a tool's `template` names it.
+    pub id: String,
+    /// Whether to show the template's arguments. They may carry a
+    /// credential: ask for them only when they are needed.
+    pub arguments: bool,
+}
+
 /// Every tool, as `tools/list` states them.
 ///
 /// A description is what an agent reads to decide whether to call the
@@ -70,6 +81,8 @@ pub fn all() -> Vec<Tool> {
         tool::<Agent>("agent", "One agent of the civilization's, by its name or by its template and index: as `agents get` answers it, with its template, whether it is deployed and active, its tools and its permissions."),
         tool::<ToolOf>("tool", "One tool of the civilization's, by its template and whose it is: as `tools get` answers it, with its owner, its mode and scope, the agents that have it, whether it is deployed and active, and its permissions. Its template's arguments are never shown."),
         tool::<AccountAgentOf>("account_agent", "One agent an account holds on the civilization, by the account's identity and the agent's civilization, template and index: as `accounts agents get` answers it, with the tools attached to it and when it expires."),
+        tool::<Template>("agent_template", "One agent template, by its id, as an agent's `template` names it: as `agents templates get` answers it, with its image, by digest and references, its memory and disk, and, where `arguments` is true, its arguments, which may carry a credential."),
+        tool::<Template>("tool_template", "One tool template, by its id, as a tool's `template` names it: as `tools templates get` answers it, with its image, by digest and references, its memory and disk, and, where `arguments` is true, its arguments, which may carry a credential."),
     ]
 }
 
@@ -93,6 +106,14 @@ async fn call(state: &Shared, name: &str, arguments: JsonObject) -> CallToolResu
             "account_agent" => {
                 let AccountAgentOf { account, agent } = parameters(arguments)?;
                 state.civilization.account_agent(&state.client, account, agent).await?
+            }
+            "agent_template" => {
+                let Template { id, arguments } = parameters(arguments)?;
+                state.civilization.agent_template(&state.client, id, arguments).await?
+            }
+            "tool_template" => {
+                let Template { id, arguments } = parameters(arguments)?;
+                state.civilization.tool_template(&state.client, id, arguments).await?
             }
             _ => return Err(format!("there is no tool named {name}")),
         })
@@ -176,5 +197,12 @@ mod tests {
         assert!(parameters::<AccountAgentOf>(given(serde_json::json!({ "account": account, "agent": agent }))).is_ok());
         assert!(parameters::<AccountAgentOf>(given(serde_json::json!({ "agent": agent }))).is_err());
         assert!(parameters::<AccountAgentOf>(given(serde_json::json!({ "account": account, "agent": agent, "relay": [] }))).is_err());
+    }
+
+    #[test]
+    fn a_template_is_asked_for_with_its_arguments_or_without_and_never_supposed() {
+        assert!(parameters::<Template>(given(serde_json::json!({ "id": "9f2c", "arguments": false }))).is_ok());
+        assert!(parameters::<Template>(given(serde_json::json!({ "id": "9f2c", "arguments": true }))).is_ok());
+        assert!(parameters::<Template>(given(serde_json::json!({ "id": "9f2c" }))).is_err());
     }
 }

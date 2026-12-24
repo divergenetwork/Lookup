@@ -49,14 +49,18 @@ An agent sees each tool as `lookup_<name>`.
 | `agent` | one agent of the civilization's, by its name or by its template and index |
 | `tool` | one tool of the civilization's, by its template and whose it is |
 | `account_agent` | one agent an account holds on the civilization |
+| `agent_template` | one agent template, with its image, and its arguments when asked for |
+| `tool_template` | one tool template, with its image, and its arguments when asked for |
 
-Each of the last three answers what `diverge run agents get`, `tools get` and `accounts agents get`
-answer.
+Each answers what the `diverge run` command of the same name answers: `agents get`, `tools get`,
+`accounts agents get`, `agents templates get` and `tools templates get`.
 
 ## What it is allowed to do
 
-It looks up any agent, any tool, and any agent any account holds, and nothing more. It never sees a
-tool's template's arguments, changes nothing, and keeps nothing. Any agent that has Lookup can see
-everything it can.
+It looks up any agent, any tool, any agent any account holds, and any agent template and tool template
+**with its arguments**, and nothing more. It changes nothing, and keeps nothing.
+
+**Any agent that has Lookup can read every template's arguments**, and with them any credential a
+template carries: an API key, a token. Give Lookup only to agents you would trust with those.
 
 Source: [github.com/divergenetwork/Lookup](https://github.com/divergenetwork/Lookup).
