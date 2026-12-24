@@ -1,0 +1,29 @@
+# Lookup
+
+A tool for [Diverge](https://github.com/divergenetwork/Diverge): an agent
+looks things up about Diverge with it.
+
+| tool | what it does |
+|---|---|
+| `diverge_version` | the version of Diverge the agent's civilization runs |
+
+The [document](.diverge/DIVERGE.md) says how to give an agent the
+tool, and the rest.
+
+What follows is for building and releasing the image.
+
+## Building
+
+```sh
+cargo test --locked
+podman build -f Containerfile .
+```
+
+## Releasing
+
+By hand: Actions, `release lookup`, Run workflow. The image's version is
+the `version` of `Cargo.toml`. [RELEASE.md](RELEASE.md) has the whole of it.
+
+## License
+
+[MIT](LICENSE), © Objective Artificial Intelligence, Inc.
