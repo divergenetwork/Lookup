@@ -18,8 +18,8 @@ looks things up with it, for itself. It changes nothing.
 | `image_readme`, `image_schema`, `image_info` | what an image says of itself, from the civilization or from registry.diverge.network |
 | `image_source`, `image_supported_diverge_version` | what registry.diverge.network states of an image |
 
-Any agent that has Lookup can read every template's arguments, and any
-credential among them. The [document](.diverge/DIVERGE.md) says how to give
+Any agent that has Lookup can read every template's arguments its
+authorizer allows, and any credential among them. The [document](.diverge/DIVERGE.md) says how to give
 an agent the tool, and the rest.
 
 What follows is for building and releasing the image.

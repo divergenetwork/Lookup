@@ -21,24 +21,28 @@
 Lets an agent look things up for itself: any agent, tool or template of its civilization, what an image
 says of itself, and which version of Diverge the civilization runs. It changes nothing.
 
-**Any agent that has Lookup can read every template's arguments**, and with them any credential a
-template carries: an API key, a token. Give it only to agents you would trust with those.
+**Any agent that has Lookup can read every template's arguments its `authorizer` allows**, and with them any
+credential a template carries: an API key, a token. Give it only to agents you would trust with those.
 
 ## Setting it up
 
-The tool takes no arguments. Make its template, and give it to each agent that should have it:
+Make a tool template, and attach it to each agent that should have it, or list it in the `tools` of an agent
+template:
 
-```bash
-diverge run tools templates create '{
+```json
+{
   "image": {"digest": "sha256:<this image's digest>",
             "references": [{"registry": "registry.diverge.network", "name": "diverge/lookup"}]},
   "extra_memory": 0,
   "extra_disk": 0,
-  "arguments": {}
-}'
-# {"created":"<tool template id>"}
-diverge run agents edit '{"agent":{"name":"<agent>"},"patch":[{"op":"add","path":"/tools/<tool template id>","value":{}}]}'
+  "arguments": {},
+  "authorizer": "admin"
+}
 ```
+
+- **`arguments`** is empty: it takes none.
+- **`authorizer`** decides what it may read for the agents that have it: see
+  [What it is allowed to do](#what-it-is-allowed-to-do).
 
 Every agent given the same template shares one Lookup. It runs only while it is being used.
 
@@ -75,14 +79,26 @@ An agent sees each tool as `lookup_<name>`.
 
 ## What it is allowed to do
 
-It reads any agent, any tool, and any template **with its arguments**, and reads images through any of
-the civilization's providers. It changes nothing, and keeps nothing. You grant
-it nothing yourself.
+What its template's `authorizer` allows. It makes these requests, each when an agent asks for it, and gives a
+justification with each:
+
+| request | what for |
+|---|---|
+| `info` | `diverge_version` |
+| `agents/get`, `tools/get` | `agent` and `tool` |
+| `agents/templates/get`, `tools/templates/get` | the four template tools. Only the two `_arguments` tools ask with `"arguments": true` |
+| `images/read` | `image_readme`, `image_schema` and `image_info` |
+
+`"admin"` allows them, and everything else on your civilization. To allow it only these, or to keep some
+templates' arguments from it, name an authorizer tool of yours that does. With `"none"` it still reads public
+images at `registry.diverge.network`, and nothing else. It changes nothing, and keeps nothing.
 
 Where it asks `registry.diverge.network`, it does so over the internet, sending the image's digest.
 
 ## If it does not work
 
+- **"Lookup is not authorized to…"**: the template's `authorizer` does not allow that request. The agent is
+  told what the authorizer said of it, if anything.
 - **"There is no such agent", tool or template**: nothing of the civilization's is named so. An agent's
   name, or a template's id, is matched exactly.
 - **An image answered with two reasons**: neither the civilization nor a public repository at
