@@ -69,7 +69,7 @@ An agent sees each tool as `lookup_<name>`.
 | `image_source` | the GitHub repository and commit it is built from |
 | `image_supported_diverge_version` | the version of Diverge it is built for |
 
-- **The civilization and its templates are answered as `diverge run` answers them**: `agents get`,
+- **The civilization and its templates are answered as the civilization states them**: `agents get`,
   `tools get`, `agents templates get` and `tools templates get`. None of them shows arguments; only the
   two `_arguments` tools do.
 - **An image is read by the civilization.** Where it cannot read one, Lookup asks
